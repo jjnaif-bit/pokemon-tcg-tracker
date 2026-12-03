@@ -377,12 +377,11 @@ with tab6:
     st.caption("Evolucion de precio por grado de cualquier carta en tu base. Cada busqueda que haces alimenta este archivo.")
     try:
         cartas_hist = q(f"""
-            SELECT DISTINCT c.tcgplayer_id, c.name, c.set_name
+            SELECT c.tcgplayer_id, c.name, c.set_name
             FROM graded_cards c
-            JOIN graded_price_snapshots s ON s.tcgplayer_id = c.tcgplayer_id
             WHERE {cond_ano('c')}
-            GROUP BY c.tcgplayer_id, c.name, c.set_name
-            HAVING COUNT(DISTINCT s.captured_on) >= 1
+              AND (EXISTS (SELECT 1 FROM graded_price_snapshots s WHERE s.tcgplayer_id = c.tcgplayer_id)
+                OR EXISTS (SELECT 1 FROM graded_price_hist h WHERE h.tcgplayer_id = c.tcgplayer_id))
             ORDER BY c.name
         """)
         if cartas_hist.empty:
@@ -393,7 +392,7 @@ with tab6:
             tid = cartas_hist[cartas_hist["etiqueta"]==elegida]["tcgplayer_id"].iloc[0]
             serie = q("""
                 SELECT captured_on, grade, median_usd
-                FROM graded_price_snapshots
+                FROM graded_price_historia
                 WHERE tcgplayer_id = %(t)s AND median_usd IS NOT NULL
                 ORDER BY captured_on
             """, {"t": tid})
